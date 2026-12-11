@@ -142,12 +142,22 @@ display names for shared screens.
 | GET | `/api/v1/schedule-config` | Proposed: read the clinic schedule |
 | PUT | `/api/v1/schedule-config` | Proposed: replace the clinic schedule |
 
+**How the portal treats `proposed` in this codebase.** An operation whose
+`x-decision-status` is not `approved` or `implemented` is shown with a
+"Needs confirmation" state and the contract notice. Actions backed by such an
+operation do **not** open a workflow: the card renders a disabled label instead
+of an *Open workflow* link, so a proposed operation cannot be run from the
+staff portals. Actions with no contract operation at all show "Coming soon".
+The **Triage & vital signs** screen stays unavailable for its own reason - the
+Clinical / EMR contract marks every operation proposed, including
+`RECORD_VITALS`.
+
 ### M3 — Clinical / EMR
 
 The Clinical Service is registered in the current Gateway configuration and
 included in the unified OpenAPI document. Its operations are marked
-`x-decision-status: proposed`; the portal keeps them disabled until the
-contract is approved. Internal service-to-service routes (`/api/v1/internal/*`)
+`x-decision-status: proposed`; the portal therefore does not open a workflow
+for them (see the note under M2). Internal service-to-service routes (`/api/v1/internal/*`)
 are not exposed through the Gateway.
 
 | Method | Path | Operation |
@@ -168,11 +178,22 @@ are not exposed through the Gateway.
 
 ### M10 — Maternity & ANC
 
-The Maternity Service is registered in the current Gateway configuration and
-included in the unified OpenAPI document. It is only routed when
-`MATERNITY_SVC_URL` is set, so a deployment that does not run
-maternity-service neither proxies these paths nor lists them. Staff bearer
-tokens cross this hop only over https or to loopback.
+The Maternity Service is listed in the current Gateway configuration and
+included in the unified OpenAPI document whenever it passes the Gateway's
+registration filter. Whether it does depends on configuration, not on whether
+the service process happens to be running:
+
+- **`MATERNITY_SVC_URL`** must be set. With it unset the Gateway neither routes
+  nor publishes these paths, even if maternity-service is running.
+- **Transport.** The Gateway forwards staff bearer tokens to maternity-service
+  over https or to a loopback address. A non-loopback plain-http target is
+  only accepted when `MATERNITY_SVC_ALLOW_HTTP=true` is set explicitly. That
+  override is not a TLS guarantee: the Gateway takes the setting at face value
+  and does not verify that the network actually isolates the hop, so token
+  confidentiality then rests on keeping the hop on a trusted network.
+  `enterprise-platform/docker-compose.yml` uses it (`http://maternity-service:8008`
+  on the private compose network); `docker-compose.prod.yml` sets neither
+  variable and therefore does not expose these routes.
 
 Several operations depend on maternity decisions that are still open, so
 their availability is conditional rather than uniform. The portal shows the
@@ -201,8 +222,8 @@ The Laboratory Service is registered in the current Gateway configuration
 and included in the unified OpenAPI document. Its implementation-status
 document marks the core catalogue, worklist, result-entry, validation, and
 printable-report workflows as done. However, the Laboratory OpenAPI operations
-are marked `x-decision-status: proposed`; the portal therefore keeps these
-actions disabled until the contract is approved. Confirm deployment health
+are marked `x-decision-status: proposed`; the portal therefore does not open a
+workflow for them (see the note under M2). Confirm deployment health
 and each operation's role requirements before use.
 
 | Method | Path | Operation |
@@ -308,10 +329,12 @@ the individual service contracts:
   document even though `/api/v1/patient-auth` and `/api/v1/patient-portal` are
   registered prefixes in the Gateway. Confirmed against `/docs/all.json`:
   zero `patient-auth` and zero `patient-portal` paths are published.
-- Maternity / ANC is registered, but only when `MATERNITY_SVC_URL` is set. A
-  deployment that does not run maternity-service (for example
-  `docker-compose.prod.yml`) neither lists its operations nor proxies to a
-  default address.
+- Maternity / ANC appears only when the Gateway's registration filter admits
+  it, which is decided by configuration: `MATERNITY_SVC_URL` must be set, and a
+  non-loopback plain-http target additionally needs
+  `MATERNITY_SVC_ALLOW_HTTP=true`. `docker-compose.prod.yml` sets neither, so it
+  neither lists these operations nor proxies to a default address - not because
+  it omits the service definition, but because those variables are absent.
 - The Clinical / EMR internal routes (`/api/v1/internal/*`) are
   service-to-service only and are not exposed through the Gateway.
 - Several Identity, Appointment, Laboratory, Clinical, and Maternity operations

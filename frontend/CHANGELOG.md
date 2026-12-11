@@ -28,6 +28,19 @@
   true when M3 was registered; the action is held because the clinical contract marks
   every operation `proposed`, including `RECORD_VITALS`. The wording now says that in
   English and French, and a regression test asserts the stale claim cannot return.
+- Corrected the frontend API documentation's description of the Maternity transport and
+  registration rules after review. The reference no longer claims staff bearer tokens
+  cross the Gateway-to-Maternity hop "only over https or to loopback": a non-loopback
+  plain-http target is accepted when `MATERNITY_SVC_ALLOW_HTTP=true`, which
+  `enterprise-platform/docker-compose.yml` sets for the private compose network, and the
+  Gateway does not verify that the network is isolated - so token confidentiality there
+  rests on the network, not on TLS. Registration is now described as configuration-driven
+  (`MATERNITY_SVC_URL` set, plus the HTTP override where needed) rather than as depending
+  on whether maternity-service is running; `docker-compose.prod.yml` sets neither variable.
+  Also documented how this codebase treats `x-decision-status: proposed`: the card shows
+  "Needs confirmation" and a disabled label instead of an *Open workflow* link, so a
+  proposed operation is not runnable from the staff portals, and the Triage & vital signs
+  screen remains unavailable for its own reason.
 - Recorded in `API_REFERENCE.md` that M2's `GET /api/v1/appointments` and `GET /api/v1/queue` are registered in the Gateway contract as `approved` and now back the calendar and queue screens, with their parameters and the 31-day range cap. No Gateway or service change was needed: appointment-service is already registered with those route prefixes and the aggregator already publishes both paths.
 - Corrected the frontend API documentation to match the Gateway: Clinical / EMR and
   Maternity / ANC are registered modules with operations in the unified OpenAPI
