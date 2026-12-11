@@ -6,6 +6,7 @@ import { getPortal, STAFF_PORTALS, type PortalAction, type StaffPortal } from '.
 import { PatientSearchPage } from './PatientSearch';
 import { PatientRegistrationPage } from './PatientRegistration';
 import { MATERNITY_PERMISSIONS, MaternityPage, type MaternityMode } from './MaternityWorkspace';
+import { AppointmentsPage, type AppointmentMode } from './AppointmentsWorkspace';
 
 type Language = 'en' | 'fr';
 type GatewayState = 'checking' | 'online' | 'offline';
@@ -112,6 +113,12 @@ const MATERNITY_TABS: Record<string, MaternityMode> = {
   'maternity-enrol': 'enrol',
   'maternity-visit': 'visit',
   'maternity-labour': 'labour',
+};
+
+/** Cards that open a real screen instead of the developer API reference. */
+const APPOINTMENT_TABS: Record<string, AppointmentMode> = {
+  appointments: 'calendar',
+  queue: 'queue',
 };
 
 function requiredPermission(action: PortalAction): string | string[] | null {
@@ -520,6 +527,24 @@ export function PortalWorkspacePage({
     );
   }
 
+  const appointmentTab = searchParams.get('tab');
+  if (appointmentTab && APPOINTMENT_TABS[appointmentTab]) {
+    const appointmentAction = area.actions.find((item) => item.id === appointmentTab);
+    const allowed = appointmentAction !== undefined && isActionAllowed(appointmentAction, permissions);
+    if (!allowed) return <PortalNotFound language={language} />;
+    return (
+      <AppointmentsPage
+        key={appointmentTab}
+        language={language}
+        mode={APPOINTMENT_TABS[appointmentTab]}
+        backTo={`/portals/${portal.id}/work/${area.id}`}
+        decisionStatus={appointmentAction ? actionState(appointmentAction, operations, contractAvailable) : 'unavailable'}
+        // A Doctor's doctorId is filled from the signed-in token, so the field is optional for them.
+        canLeaveDoctorIdBlank={portal.id === 'doctor'}
+      />
+    );
+  }
+
   return (
     <div className="portal-workspace page-enter">
       <Link to={`/portals/${portal.id}`} className="portal-back-link">← {copy.back}</Link>
@@ -550,6 +575,8 @@ export function PortalWorkspacePage({
             : item.id === 'patient-create'
               ? `/portals/${portal.id}/work/${area.id}?tab=patient-register`
               : MATERNITY_TABS[item.id]
+              ? `/portals/${portal.id}/work/${area.id}?tab=${item.id}`
+              : APPOINTMENT_TABS[item.id]
               ? `/portals/${portal.id}/work/${area.id}?tab=${item.id}`
               : operation && module
               ? `/developer/api/modules/${module.id}?op=${encodeURIComponent(`${operation.method.toUpperCase()} ${operation.path}`)}`

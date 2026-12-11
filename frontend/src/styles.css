@@ -3867,3 +3867,23 @@ a.portal-card:hover {
 }
 .maternity-fieldset{min-width:0;margin:0;padding:0;border:0}
 .maternity-fieldset:disabled{opacity:.72}
+/* Appointments & queue (M2): the calendar and the live queue reuse the patient-search panel shell. */
+.appointments-workspace .appointments-form{grid-template-columns:repeat(3,minmax(0,1fr));align-items:end}
+.appointments-workspace .appointments-form button{grid-column:3;grid-row:auto;min-height:44px}
+.appointments-workspace .appointments-form select{width:100%;min-height:46px;padding:10px 13px;border:1px solid #dce5e4;border-radius:9px;background:#fff;color:var(--ink)}
+.appointments-workspace .appointments-form select:focus{outline:2px solid #9ed5c4;outline-offset:1px}
+.appointments-workspace .patient-search-hint{grid-column:auto}
+.appointments-toggle{display:flex!important;align-items:center;gap:9px;grid-column:1 / -1;color:#3a4b52;font-size:13px;font-weight:700}
+.appointments-toggle input{width:auto!important;min-height:0!important;accent-color:#248c79}
+.appointments-table td{white-space:nowrap}
+.appointments-table td:nth-child(3),.appointments-table td:last-child{white-space:normal}
+.status-pill.status-scheduled{background:#edf4f2;color:#3c6559}
+.status-pill.status-checked-in{background:#e8f1fa;color:#33566f}
+.status-pill.status-in-progress{background:#f7f0e2;color:#7a5c1f}
+.status-pill.status-completed{background:#e5f4ec;color:#2f6b4f}
+.status-pill.status-cancelled{background:#fbe9e9;color:#8a3a3a}
+.status-pill.status-unknown{background:#eef1f2;color:#5d6b72}
+@media(max-width:760px){
+  .appointments-workspace .appointments-form{grid-template-columns:1fr}
+  .appointments-workspace .appointments-form button{grid-column:auto}
+}

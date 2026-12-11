@@ -107,6 +107,23 @@ this runtime contract.
 
 ### M2 — Appointment & Queue
 
+The Appointment Service is registered in the current Gateway configuration and
+included in the unified OpenAPI document. Two operations back the staff screens
+now:
+
+- `GET /api/v1/appointments` — the **Appointment calendar** screen.
+- `GET /api/v1/queue` — the **Consultation queue** screen.
+
+Both are `x-decision-status: approved`. Everything below them in this table that
+is marked `Proposed` is not used by the frontend yet.
+
+`GET /api/v1/appointments` takes `doctorId` **or** `patientId`, plus either
+`date` or `from`+`to`. A range is capped at 31 days by the contract, and the
+screen refuses a longer one before sending the request. `reason` is clinical and
+is `null` for accounts the service does not share it with (for example Cashier).
+`GET /api/v1/queue` takes `doctorId` and `date` and returns shortened patient
+display names for shared screens.
+
 | Method | Path | Operation |
 |---|---|---|
 | POST | `/api/v1/appointments` | Book an appointment |

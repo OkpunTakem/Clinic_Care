@@ -3,6 +3,12 @@
 ## [Unreleased]
 
 ### Added
+- Added bilingual **Appointment calendar** and **Consultation queue** screens to the Nurse, Reception and Doctor portals, calling appointment-service through the Gateway with the signed-in bearer token:
+  - **Appointment calendar** (`GET /api/v1/appointments`): filter by doctor or patient, by a single clinic day or a date range, and optionally by status. The contract caps a range at 31 days, so the form refuses a longer one before any request is sent. Shows date, slot, patient, type, status and the clinical reason, which the service sends as `null` for accounts it does not share it with.
+  - **Consultation queue** (`GET /api/v1/queue`): a doctor's queue for a clinic day in call order, with ticket number, position, shortened patient display name, entry type, status, check-in time and estimated wait. The queue operation has no status parameter, so that screen offers no status filter.
+  - Both screens accept a manual doctor ID (validated as a UUID) or a patient ID. For a Doctor the field is optional and explained as such, because the service fills `doctorId` from the token; Nurse and Reception must enter it, because the service rejects the request otherwise and no non-admin doctor-list endpoint exists to populate a picker.
+  - A non-list `data` payload, a 403 and a missing token are reported as such instead of rendering an empty table. Opening a screen directly while its operation is still `proposed` shows a warning instead of failing silently.
+- Added the missing **Consultation queue** card to the Nurse portal's Appointments & queue area, so the queue screen is reachable there as well as from the Doctor and Reception portals.
 - Added bilingual Maternity & ANC screens to the Nurse portal (Triage & maternity) and a new Maternity area in the Doctor portal, calling maternity-service through the Gateway (`/api/v1/maternity/*`) with the signed-in bearer token:
   - **Pregnancy records:** find the patient (registry search or patient ID), list her pregnancies, and open the record with EDD, gravidity/parity, latest risk, ANC schedule and visit history.
   - **Enrol a pregnancy:** LMP with EDD entered or calculated as LMP + 280 days, gravidity, parity, and free-text blood group, rhesus and history (vocabularies pending OD-MAT-01). Eligibility and patient-not-found refusals are shown as such.
@@ -22,6 +28,7 @@
   true when M3 was registered; the action is held because the clinical contract marks
   every operation `proposed`, including `RECORD_VITALS`. The wording now says that in
   English and French, and a regression test asserts the stale claim cannot return.
+- Recorded in `API_REFERENCE.md` that M2's `GET /api/v1/appointments` and `GET /api/v1/queue` are registered in the Gateway contract as `approved` and now back the calendar and queue screens, with their parameters and the 31-day range cap. No Gateway or service change was needed: appointment-service is already registered with those route prefixes and the aggregator already publishes both paths.
 - Corrected the frontend API documentation to match the Gateway: Clinical / EMR and
   Maternity / ANC are registered modules with operations in the unified OpenAPI
   document, and the documentation no longer reports them as unregistered. Recorded
