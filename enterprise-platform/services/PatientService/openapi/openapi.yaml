@@ -42,6 +42,48 @@ security:
   - bearerAuth: []
 
 paths:
+  /api/v1/patients/{patientId}/appointment-validation:
+    get:
+      tags: [PatientService]
+      operationId: validateActivePatientForAppointment
+      summary: Validate active status for Appointment check-in or walk-in
+      description: |
+        Returns only `{ active: true }` for an existing ACTIVE patient. Missing or inactive patients return 404.
+        Requires an ADMIN or NURSE staff token with a signed `CHECK_IN` or `ADD_WALK_IN` permission.
+        This operation does not grant general patient-read permission and returns no demographic information.
+      x-decision-status: approved
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: patientId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: The patient is active.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, data, meta]
+                properties:
+                  status: { type: string, enum: [success] }
+                  data:
+                    type: object
+                    required: [active]
+                    properties:
+                      active: { type: boolean, enum: [true] }
+                  meta:
+                    type: object
+                    required: [requestId, timestamp]
+                    properties:
+                      requestId: { type: string, format: uuid }
+                      timestamp: { type: string, format: date-time }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /health:
     get:
       tags: [Health]
@@ -126,7 +168,7 @@ paths:
       summary: Register a new patient
       description: |
         Creates a new patient record. Returns the created patient with its identifier.
-        **Who:** ADMIN, NURSE, DOCTOR, PHARMACY, CASHIER.
+        **Who:** Staff with the signed `get` action permission; the default ADMIN profile does not include it.
         **Preconditions:** caller must be authenticated staff; patient must not already exist (by identifier).
         **Side effects:** writes a `patient.registered` outbox event in the same transaction. No compatible consumer is approved, so the event is `UNROUTED`; no notification is sent.
         **Idempotency:** optional `Idempotency-Key` header; exact replay returns prior created patient without duplicate.

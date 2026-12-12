@@ -414,9 +414,12 @@ paths:
       x-requirements: [CMP-APT-008, OD-M2-16, NFR ≤ 2 s queue refresh]
       x-decision-status: approved
       description: |
-        Keeps the connection open and sends a `queue.updated` SSE message whenever the doctor's queue changes for that
-        day (`data: {"reason":"checked_in"|"walk_in"|"called"|"started"|"cancelled"|"completed"}`). Clients re-fetch
-        `GET /queue`. Requires the same bearer token and filters as `GET /queue`; Doctor may subscribe only to their own
+        Keeps the connection open and sends `ready` when the subscription is established, then a `queue.updated` SSE
+        message whenever the doctor's queue changes for that day
+        (`data: {"reason":"checked_in"|"walk_in"|"called"|"started"|"cancelled"|"completed"}`). Clients re-fetch
+        `GET /queue` on both events so the initial snapshot is reconciled after subscription. Requires the same bearer
+        token and filters as `GET /queue`; the stream closes when the verified access token expires, and clients must
+        reconnect with a fresh token. Permission changes take effect no later than token expiry. Doctor may subscribe only to their own
         queue, while Nurse/Admin may select any doctor. The default Admin profile does not grant calendar reads or
         queue progression/cancellation. The client targets queue updates within 2 seconds and retains manual refresh
         when the stream is unavailable. The stream hub is process-local; multi-replica deployments need a shared
@@ -431,7 +434,7 @@ paths:
           content:
             text/event-stream:
               schema: { type: string }
-              example: "event: queue.updated\ndata: {\"reason\":\"checked_in\"}\n\n"
+              example: "event: ready\ndata: {\"doctorId\":\"00000000-0000-4000-8000-000000000001\",\"queueDate\":\"2026-12-12\"}\n\n"
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }

@@ -106,8 +106,9 @@ const RECEPTION_PERMISSIONS = new Set([
  * screens need. Several codes are ADMIN-only in the services (MANAGE_FORMULARY, MANAGE_CATALOGUE, CONFIGURE_SCHEDULE,
  * tariffs, financial / wait-time reports), so no other profile can grant them. Patient-level data (appointments,
  * patient records, prescriptions, lab requests, invoices) is deliberately left out except for the approved
- * queue/check-in/walk-in operational exception and the Admin-only patient deactivation correction. Admin
- * calendar access remains excluded.
+ * queue/check-in/walk-in operational exception, including PatientService's status-only active-patient
+ * validation using the signed CHECK_IN / ADD_WALK_IN claims, and the Admin-only patient deactivation
+ * correction. This does not grant general patient reads. Admin calendar access remains excluded.
  * VIEW_INVENTORY is left out too: in pharmacy-svc it also opens per-drug stock movement history, which references
  * dispense records of prescriptions.
  */

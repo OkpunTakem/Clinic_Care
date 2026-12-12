@@ -33,9 +33,9 @@ The Laboratory Service is configured via environment variables. Secrets MUST NOT
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `LAB_PHI_ENCRYPTION_KEY` | Yes | 32-byte AES-256-GCM key encoded as 64 hexadecimal characters or Base64; encrypts PHI at rest |
+| `LAB_PHI_ENCRYPTION_KEY` | Yes | 32-byte AES-256-GCM key encoded as 64 hexadecimal characters or Base64; encrypts PHI at rest. Keep the key stable: replacing it makes existing encrypted values unreadable because there is no old-key fallback and re-encryption is not implemented (`OD-LAB-010`). |
 
-> Keys MUST be rotated per clinic's key management policy. Store in a secrets manager or encrypted config store — not in `.env` files committed to source control.
+> Store the key in a secrets manager or encrypted config store — not in `.env` files committed to source control. Do not replace or rotate this key until a supported re-encryption process is available.
 
 ### Event Bus
 

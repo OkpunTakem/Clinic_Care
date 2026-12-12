@@ -135,6 +135,31 @@ describe('PUT /api/appointments/{id}/cancel (INT-APT-05)', () => {
     expect(d.position).toBe(3);
   });
 
+  it('rejects Admin cancellation when it would cancel a linked waiting queue entry without changing either record', async () => {
+    const appointment = await seedCheckedIn('09:00');
+    const adminAuth = await bearer({ role: 'ADMIN', permissions: ['CANCEL_APPOINTMENT'] });
+
+    const res = await cancel(appointment.appointmentId, undefined, adminAuth);
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('FORBIDDEN');
+    const { rows: [appointmentRow] } = await pool.query(
+      'SELECT status FROM appointments WHERE appointment_id = $1', [appointment.appointmentId],
+    );
+    const { rows: [queueRow] } = await pool.query(
+      'SELECT status FROM queue_entries WHERE queue_entry_id = $1', [appointment.queueEntryId],
+    );
+    expect(appointmentRow.status).toBe('CHECKED_IN');
+    expect(queueRow.status).toBe('WAITING');
+  });
+
+  it('still permits Admin cancellation of a scheduled appointment', async () => {
+    const appointment = await seed({ date: upcoming('MON') });
+    const adminAuth = await bearer({ role: 'ADMIN', permissions: ['CANCEL_APPOINTMENT'] });
+
+    expect((await cancel(appointment.appointmentId, undefined, adminAuth)).status).toBe(200);
+  });
+
   it('keeps positions unique when an entry behind the cancelled one is already IN_PROGRESS', async () => {
     await seedCheckedIn('09:00');
     const b = await seedCheckedIn('09:15');

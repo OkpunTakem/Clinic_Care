@@ -19,6 +19,16 @@ const identityServiceConfig = require('../../src/config/services.json')
 const { exclusionReason, loadRegisteredServices } = require('../../src/config/swagger.config');
 const createAuthFailureThrottle = require('../../src/middlewares/auth-failure-throttle.middleware');
 
+function withTimeout(promise, timeoutMs, message) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(message)), timeoutMs);
+    }),
+  ]).finally(() => clearTimeout(timer));
+}
+
 describe('API Gateway unit tests', () => {
   let server;
   let baseUrl;
@@ -32,6 +42,7 @@ describe('API Gateway unit tests', () => {
   let identityGatewayBaseUrl;
   let maternityGatewayServer;
   let maternityGatewayBaseUrl;
+  let releaseAppointmentStream;
 
   before(async () => {
     const mockApp = express();
@@ -50,11 +61,12 @@ describe('API Gateway unit tests', () => {
         forwardedFor: req.headers['x-forwarded-for'] || null,
       });
     });
-    mockApp.get('/api/queue/stream', (req, res) => {
+    mockApp.get('/api/queue/stream', async (req, res) => {
       res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
       res.flushHeaders();
       res.write(`event: ready\ndata: ${req.headers.authorization || 'missing'}\n\n`);
-      setTimeout(() => res.end(), 10);
+      await new Promise((resolve) => { releaseAppointmentStream = resolve; });
+      res.end();
     });
     mockApp.use((req, res) => {
       res.json({ path: req.originalUrl, authorization: req.headers.authorization || null });
@@ -353,16 +365,28 @@ describe('API Gateway unit tests', () => {
   });
 
   it('streams authenticated Appointment queue events through the Gateway without buffering', async () => {
-    const response = await fetch(`${appointmentGatewayBaseUrl}/api/v1/queue/stream?doctorId=doctor-1`, {
-      headers: { Authorization: 'Bearer queue-stream-test' },
-    });
-    assert.equal(response.status, 200);
-    assert.match(response.headers.get('content-type'), /text\/event-stream/);
-    const reader = response.body.getReader();
-    const { value, done } = await reader.read();
-    assert.equal(done, false);
-    assert.match(new TextDecoder().decode(value), /event: ready\ndata: Bearer queue-stream-test/);
-    await reader.cancel();
+    let response;
+    let reader;
+    try {
+      response = await withTimeout(fetch(`${appointmentGatewayBaseUrl}/api/v1/queue/stream?doctorId=doctor-1`, {
+        headers: { Authorization: 'Bearer queue-stream-test' },
+      }), 2000, 'Gateway response headers did not arrive');
+      assert.equal(response.status, 200);
+      assert.match(response.headers.get('content-type'), /text\/event-stream/);
+      reader = response.body.getReader();
+      const { value, done } = await withTimeout(reader.read(), 2000, 'First SSE event did not arrive');
+      assert.equal(done, false);
+      assert.match(new TextDecoder().decode(value), /event: ready\ndata: Bearer queue-stream-test/);
+
+      releaseAppointmentStream?.();
+      releaseAppointmentStream = undefined;
+      const end = await withTimeout(reader.read(), 2000, 'Released SSE response did not close');
+      assert.equal(end.done, true);
+    } finally {
+      releaseAppointmentStream?.();
+      releaseAppointmentStream = undefined;
+      await reader?.cancel().catch(() => {});
+    }
   });
 
   it('proxies Identity security and backup operations unchanged', async () => {

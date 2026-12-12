@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
+import { SignJWT } from 'jose';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { truncateName } from '../src/queue/queue.js';
-import { bearer } from './helpers/auth.js';
+import { bearer, TEST_JWT_SECRET } from './helpers/auth.js';
 import { createTestApp } from './helpers/app.js';
 import { addDays, clinicToday } from './helpers/dates.js';
 import { setupTestDb, truncateAll } from './helpers/db.js';
@@ -385,6 +386,18 @@ describe('live queue stream (TC-APT-006)', () => {
 
   it('requires a token', async () => {
     const res = await fetch(`${baseUrl}/api/queue/stream?doctorId=${doctor.doctorId}`);
+    expect(res.status).toBe(401);
+  });
+
+  it('refuses streams for access tokens without an expiry', async () => {
+    const token = await new SignJWT({ role: 'NURSE' })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setSubject(randomUUID())
+      .setIssuedAt()
+      .sign(new TextEncoder().encode(TEST_JWT_SECRET));
+    const res = await fetch(`${baseUrl}/api/queue/stream?doctorId=${doctor.doctorId}`, {
+      headers: { authorization: `Bearer ${token}` },
+    });
     expect(res.status).toBe(401);
   });
 });

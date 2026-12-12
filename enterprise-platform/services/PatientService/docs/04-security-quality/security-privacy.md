@@ -7,6 +7,7 @@
 - Authorization is centralized in `src/config/role-policy.js`; patient responses use audience-specific field projections.
 - Verified staff JWTs may include a signed `permissions` allow-list and `deniedPermissions` veto list. When `permissions` exists, an action must be included; matching denials or omitted actions return 403 before the existing role policy. Missing `permissions` preserves legacy role behavior and missing `deniedPermissions` defaults to an empty list. Patient-realm tokens, role permissions, and patient data projections are unchanged.
 - Existing staff action codes are `register`, `update`, `photoUpload`, `barcode`, `offlineSync`, `deactivate`, `get`, `search`, `uuidSearch`, `photoDownload`, `history`, `historyAll`, `fullProjection`, and `showDeactivationReason`; route-level vetoes use the existing action named by each route.
+- The Appointment validation endpoint additionally requires a signed `CHECK_IN` or `ADD_WALK_IN` claim and an ADMIN/NURSE role. It returns only active status; neither claim grants the separate general `get` permission.
 - Browser mutations enforce allowed origins or same-origin Fetch Metadata when Origin is absent. API routes do not authenticate using cookies.
 - Password reset uses a short-lived reset-scope token that is not accepted as a normal patient access token.
 

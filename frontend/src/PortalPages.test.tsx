@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { PortalWorkspacePage } from './PortalPages';
@@ -85,6 +85,7 @@ describe('portal public-endpoint workflows', () => {
 
     expect(await screen.findByText('Mina Example')).toBeTruthy();
     expect(screen.getByText('09:30')).toBeTruthy();
+    expect(screen.getByText('appointment-1')).toBeTruthy();
     const [url, options] = fetchMock.mock.calls[0] as [string, RequestInit];
     const query = new URL(url, window.location.origin).searchParams;
     expect(query.get('doctorId')).toBe('00000000-0000-4000-8000-000000000001');
@@ -98,6 +99,7 @@ describe('portal public-endpoint workflows', () => {
     fetchMock.mockResolvedValue(new Response(JSON.stringify({
       status: 'success',
       data: [{
+        appointmentId: 'cashier-must-not-see',
         appointmentDate: '2026-12-09',
         timeSlot: '09:30',
         appointmentType: 'OPD',
@@ -118,6 +120,103 @@ describe('portal public-endpoint workflows', () => {
     expect(await screen.findByText('OPD')).toBeTruthy();
     expect(screen.getByText('09:30')).toBeTruthy();
     expect(screen.queryByText('Mina Example')).toBeNull();
+    expect(screen.queryByText('cashier-must-not-see')).toBeNull();
+  });
+
+  it('ignores an appointment response that arrives after the date filter changed', async () => {
+    let resolveOld: ((response: Response) => void) | undefined;
+    let resolveCurrent: ((response: Response) => void) | undefined;
+    fetchMock
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveOld = resolve; }))
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveCurrent = resolve; }));
+    renderWorkspace(
+      '/portals/nurse/work/appointments-queue?tab=workflow&action=appointments',
+      ['VIEW_CALENDAR'],
+      [operation('get', '/api/v1/appointments')],
+    );
+
+    fireEvent.change(screen.getByLabelText('Doctor ID'), { target: { value: PATIENT_ID } });
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-12-09' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Show appointments' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-12-10' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Show appointments' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+
+    await act(async () => {
+      resolveOld?.(new Response(JSON.stringify({
+        status: 'success',
+        data: [{
+          appointmentId: 'stale-appointment',
+          patientName: 'Stale Patient',
+          appointmentDate: '2026-12-09',
+          timeSlot: '09:00',
+          appointmentType: 'OPD',
+          status: 'SCHEDULED',
+          isWalkIn: false,
+        }],
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    });
+    expect(screen.getByRole('status').textContent).toContain('Loading');
+
+    await act(async () => {
+      resolveCurrent?.(new Response(JSON.stringify({
+        status: 'success',
+        data: [{
+          appointmentId: 'current-appointment',
+          patientName: 'Current Patient',
+          appointmentDate: '2026-12-10',
+          timeSlot: '10:00',
+          appointmentType: 'OPD',
+          status: 'SCHEDULED',
+          isWalkIn: false,
+        }],
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    });
+
+    expect(await screen.findByText('Current Patient')).toBeTruthy();
+    expect(screen.queryByText('Stale Patient')).toBeNull();
+  });
+
+  it('does not show an error from a stale appointment request', async () => {
+    let rejectOld: ((response: Response) => void) | undefined;
+    fetchMock
+      .mockImplementationOnce(() => new Promise((resolve) => { rejectOld = resolve; }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        status: 'success',
+        data: [{
+          appointmentId: 'current-appointment',
+          patientName: 'Current Patient',
+          appointmentDate: '2026-12-09',
+          timeSlot: '10:00',
+          appointmentType: 'OPD',
+          status: 'SCHEDULED',
+          isWalkIn: false,
+        }],
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    renderWorkspace(
+      '/portals/nurse/work/appointments-queue?tab=workflow&action=appointments',
+      ['VIEW_CALENDAR'],
+      [operation('get', '/api/v1/appointments')],
+    );
+
+    fireEvent.change(screen.getByLabelText('Doctor ID'), { target: { value: PATIENT_ID } });
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-12-09' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Show appointments' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    fireEvent.change(screen.getByLabelText('Appointment status'), { target: { value: 'CHECKED_IN' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Show appointments' }));
+
+    expect(await screen.findByText('Current Patient')).toBeTruthy();
+    await act(async () => {
+      rejectOld?.(new Response(JSON.stringify({ error: { message: 'Stale filter error.' } }), {
+        status: 403,
+        headers: { 'Content-Type': 'application/json' },
+      }));
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText('Current Patient')).toBeTruthy();
   });
 
   it('requests the selected month as a bounded date range', async () => {
@@ -186,6 +285,7 @@ describe('portal public-endpoint workflows', () => {
 
     expect(await screen.findByText('Mina E.')).toBeTruthy();
     expect(screen.getByText('#4')).toBeTruthy();
+    expect(screen.getByText('queue-entry-1')).toBeTruthy();
     expect(screen.getByText('20 min')).toBeTruthy();
     const [url] = fetchMock.mock.calls[0] as [string];
     const query = new URL(url, window.location.origin).searchParams;
@@ -240,6 +340,52 @@ describe('portal public-endpoint workflows', () => {
       expect(fetchMock.mock.calls.filter(([url]) => String(url).includes('/api/v1/queue?')).length).toBe(2);
     });
     expect(screen.getByText('Live queue updates connected.')).toBeTruthy();
+  });
+
+  it('reconciles the queue snapshot when the SSE stream sends ready', async () => {
+    let streamController: ReadableStreamDefaultController<Uint8Array> | undefined;
+    let snapshots = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        streamController = controller;
+      },
+    });
+    fetchMock.mockImplementation(async (input) => {
+      if (String(input).includes('/queue/stream')) {
+        return new Response(stream, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+      }
+      snapshots += 1;
+      const patientDisplay = snapshots === 1 ? 'Older snapshot' : 'Reconciled snapshot';
+      return new Response(JSON.stringify({
+        status: 'success',
+        data: [{
+          queueEntryId: 'queue-entry-ready',
+          queueNumber: 1,
+          position: 1,
+          patientDisplay,
+          appointmentType: 'OPD',
+          entryType: 'APPOINTMENT',
+          status: 'WAITING',
+          checkedInAt: '2026-12-12T08:30:00.000Z',
+          estimatedWaitMinutes: 20,
+        }],
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    });
+    renderWorkspace(
+      '/portals/doctor/work/today?tab=workflow&action=queue',
+      ['VIEW_QUEUE'],
+      [operation('get', '/api/v1/queue')],
+      'DOCTOR',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Load / refresh queue' }));
+    expect(await screen.findByText('Older snapshot')).toBeTruthy();
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/queue/stream'))).toBe(true));
+    streamController?.enqueue(new TextEncoder().encode('event: ready\ndata: {"doctorId":"doctor"}\n\n'));
+
+    expect(await screen.findByText('Reconciled snapshot')).toBeTruthy();
+    expect(screen.queryByText('Older snapshot')).toBeNull();
+    expect(snapshots).toBe(2);
   });
 
   it('attaches queue viewing to the Admin workspace without exposing the calendar', async () => {

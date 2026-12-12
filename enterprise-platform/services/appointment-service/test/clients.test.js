@@ -19,7 +19,7 @@ describe('PatientClient.getPatient', () => {
       patientId: ID, patientName: 'Ngwa Miracleanne Fomunyam', patientPhone: '+237670000000',
     });
     const [url, init] = fetchImpl.mock.calls[0];
-    expect(String(url)).toBe(`http://patient-svc/api/patients/${ID}`);
+    expect(String(url)).toBe(`http://patient-svc/api/v1/patients/${ID}`);
     expect(init.headers.authorization).toBe('Bearer tok');
   });
 

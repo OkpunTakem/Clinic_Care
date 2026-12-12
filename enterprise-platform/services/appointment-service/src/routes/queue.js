@@ -1,6 +1,6 @@
 import { authorize } from '../auth/authenticate.js';
 import { sendSuccess } from '../http/envelope.js';
-import { asyncHandler } from '../http/errors.js';
+import { asyncHandler, unauthorized } from '../http/errors.js';
 import { getQueue, parseQueueQuery } from '../queue/queue.js';
 import { addWalkIn, callPatient, cancelQueueEntry, checkIn, startConsultation } from '../queue/workflows.js';
 
@@ -28,6 +28,9 @@ export function queueRoutes(router, deps) {
     authorize('VIEW_QUEUE'),
     (req, res, next) => {
       try {
+        if (!Number.isFinite(req.user.tokenExpiresAt)) {
+          throw unauthorized('Queue event streams require an expiring access token');
+        }
         const filter = parseQueueQuery(req.query, req.user, deps.config.clinicTz);
         deps.queueHub.subscribe(req, res, filter);
       } catch (err) {

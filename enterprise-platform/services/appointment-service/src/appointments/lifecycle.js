@@ -3,7 +3,7 @@ import { withTransaction } from '../db/pool.js';
 import { TOPICS } from '../events/event-bus.js';
 import { enqueueEvent, enqueueNotification, supersedeReminder } from '../events/outbox.js';
 import { buildCancelledPayload, buildCompletedPayload } from '../events/payloads.js';
-import { badRequest, notFound, validationError } from '../http/errors.js';
+import { badRequest, forbidden, notFound, validationError } from '../http/errors.js';
 import { isUuid, toHHMM } from '../http/validate.js';
 import { cancelWaitingEntry, lockDoctorDay } from '../queue/queue.js';
 import { clinicInstant } from '../time.js';
@@ -56,6 +56,16 @@ export async function cancelAppointment(deps, appointmentId, body, user, token) 
     if (called.length) {
       throw badRequest('INVALID_STATUS_TRANSITION', 'The patient has already been called; cancelling a called patient awaits OD-M2-06');
     }
+    let waiting = null;
+    if (row.status === 'CHECKED_IN') {
+      const { rows: [entry] } = await client.query(
+        `SELECT * FROM queue_entries WHERE appointment_id = $1 AND status = 'WAITING' FOR UPDATE`, [appointmentId],
+      );
+      waiting = entry ?? null;
+      if (user.role === 'ADMIN' && waiting) {
+        throw forbidden('Admin cannot cancel an appointment while it has a waiting queue entry');
+      }
+    }
     const { rows: [updated] } = await client.query(
       `UPDATE appointments SET status = 'CANCELLED', cancellation_reason = $2
         WHERE appointment_id = $1 RETURNING *`,
@@ -63,13 +73,8 @@ export async function cancelAppointment(deps, appointmentId, body, user, token) 
     );
 
     let entry = null;
-    if (row.status === 'CHECKED_IN') {
-      const { rows: [waiting] } = await client.query(
-        `SELECT * FROM queue_entries WHERE appointment_id = $1 AND status = 'WAITING' FOR UPDATE`, [appointmentId],
-      );
-      // BR-APT-09: everyone behind the cancelled patient moves forward one place.
-      if (waiting) entry = await cancelWaitingEntry(client, waiting);
-    }
+    // BR-APT-09: everyone behind the cancelled patient moves forward one place.
+    if (waiting) entry = await cancelWaitingEntry(client, waiting);
 
     await supersedeReminder(client, appointmentId);
     await recordHistory(client, { appointmentId, changeType: 'CANCELLED', actor: user, reason });

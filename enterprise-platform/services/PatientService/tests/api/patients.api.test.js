@@ -32,6 +32,26 @@ describe('staff patient API', () => {
     expect(response.body.error.code).toBe('ERR_VALIDATION');
     expect(JSON.stringify(response.body)).not.toContain('Test Patient');
   });
+  it('allows status-only appointment validation with signed workflow permissions but not general Admin reads', async () => {
+    const { app, deps } = await buildTestApp();
+    const token = deps.tokens.signStaff({
+      sub: '00000000-0000-4000-8000-000000000003',
+      role: 'ADMIN',
+      permissions: ['register', 'CHECK_IN'],
+    });
+    const created = await request(app).post('/api/v1/patients')
+      .set('Authorization', `Bearer ${token}`).send(makeValidRegistration());
+    const patientId = created.body.data.patientId;
+
+    const validation = await request(app).get(`/api/v1/patients/${patientId}/appointment-validation`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(validation.status).toBe(200);
+    expect(validation.body.data).toEqual({ active: true });
+
+    const patientRead = await request(app).get(`/api/v1/patients/${patientId}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(patientRead.status).toBe(403);
+  });
   it('returns liveness and readiness without authentication and protects no-store headers', async () => {
     const { app } = await buildTestApp();
     const live = await request(app).get('/health/live');

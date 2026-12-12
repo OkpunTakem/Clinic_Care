@@ -9,3 +9,12 @@ export function authorize(action) {
     && !req.user?.deniedPermissions?.includes(action) && can(req.user?.role, action)
     ? next() : next(new AppError('ERR_FORBIDDEN', 'You are not allowed to perform this action.'));
 }
+
+export function authorizeAny(actions) {
+  return (req, res, next) => actions.some((action) =>
+    Array.isArray(req.user?.permissions)
+    && req.user.permissions.includes(action)
+    && !req.user?.deniedPermissions?.includes(action)
+    && can(req.user?.role, action))
+    ? next() : next(new AppError('ERR_FORBIDDEN', 'You are not allowed to perform this action.'));
+}

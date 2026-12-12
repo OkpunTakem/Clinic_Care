@@ -98,6 +98,13 @@ export function createPatientService({ models, config, clock = systemClock, logg
       await audit('PATIENT_VIEW', actor, patientId);
       return row;
     },
+    async validateForAppointment(patientId, actor) {
+      const row = await models.patient.getById(patientId);
+      const active = row?.status === 'ACTIVE';
+      await audit('APPOINTMENT_PATIENT_VALIDATION', actor, patientId, { active }, active ? 'SUCCESS' : 'FAILURE');
+      if (!active) throw new AppError('ERR_NOT_FOUND', 'Patient does not exist or is not active.');
+      return { active: true };
+    },
     async search(query = {}, actor = {}) {
       const criteria = {};
       let queryType = 'combined';

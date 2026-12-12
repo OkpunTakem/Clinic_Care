@@ -1024,6 +1024,8 @@ export function AdminWorkspace({
 
   const invitationDetails = invite?.invitation;
   const activationUrl = invitationDetails?.activationUrl;
+  const canOpenAppointmentOperations = ['VIEW_QUEUE', 'CHECK_IN', 'ADD_WALK_IN'].some((permission) =>
+    user.permissions.includes(permission) && !user.deniedPermissions.includes(permission));
 
   return (
     <section className="admin-workspace">
@@ -1036,6 +1038,11 @@ export function AdminWorkspace({
         <div className="admin-welcome-actions">
           {(user.permissions.includes('BILLING_VIEW_TARIFFS') || user.permissions.includes('BILLING_CREATE_TARIFF')) && (
             <Link to="/billing" className="button button-secondary">Billing tariffs</Link>
+          )}
+          {canOpenAppointmentOperations && (
+            <Link to="/portals/admin/work/appointment-operations" className="button button-secondary">
+              {language === 'fr' ? 'Opérations de rendez-vous' : 'Appointment operations'}
+            </Link>
           )}
           <span className="admin-user-chip">
             {user.avatarUrl ? (

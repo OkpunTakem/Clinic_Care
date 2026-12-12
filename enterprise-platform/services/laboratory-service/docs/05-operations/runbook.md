@@ -165,19 +165,15 @@ ORDER BY urgency DESC, updated_at ASC;
 
 ---
 
-## 8. PHI Encryption Key Rotation
+## 8. PHI Encryption Key Replacement
 
-> Coordinate with the clinic's IT security team. This is a sensitive operation.
+Key rotation is **not supported** (`OD-LAB-010`). Stored values use AES-256-GCM and the service has no old-key fallback;
+replacing `LAB_PHI_ENCRYPTION_KEY` makes existing encrypted values unreadable. No re-encryption script or process is
+available.
 
-1. Generate a new AES-256 key.
-2. Update `PHI_ENCRYPTION_KEY` in the secrets store.
-3. Run the key rotation script (re-encrypts all PHI fields in `lab_request`):
-   ```bash
-   node scripts/rotate-phi-key.js --old-key=$OLD_KEY --new-key=$NEW_KEY
-   ```
-4. Verify a sample record decrypts correctly with the new key.
-5. Restart the service with the new key active.
-6. Revoke the old key.
+Keep the current key securely backed up and unchanged. Do not replace, revoke, or rotate it until a supported,
+tested re-encryption process and recovery procedure are approved. If the key is changed accidentally, restore the
+previous key immediately; do not attempt to validate or rewrite stored ciphertext using a replacement key.
 
 ---
 

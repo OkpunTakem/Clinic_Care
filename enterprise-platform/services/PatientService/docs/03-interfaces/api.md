@@ -10,7 +10,8 @@ Base path: `/api/v1/patients`. All routes require a staff-realm Bearer token unl
 |---|---|---|
 | `POST /` | ADMIN, NURSE | Register patient. Returns 201 for new record; duplicate candidate conflict may include candidates. |
 | `GET /` | All staff roles | Search by `q`, `clinicId`, `phone`, and/or `dob`; supports `page` and `pageSize`. |
-| `GET /:patientId` | All staff roles | Fetch role-appropriate patient projection. |
+| `GET /:patientId` | Staff with signed `get` permission | Fetch role-appropriate patient projection. The default Admin bundle does not include `get`. |
+| `GET /:patientId/appointment-validation` | ADMIN or NURSE with signed `CHECK_IN` or `ADD_WALK_IN` | Validate that the patient is active; returns only `{ active: true }`, with no patient details. Missing or inactive patients return 404. |
 | `PUT /:patientId` | ADMIN, NURSE | Update permitted patient fields. |
 | `DELETE /:patientId` | Any authenticated staff token | Always refused; returns `ERR_DELETION_NOT_ALLOWED`. |
 | `PATCH /:patientId/deactivate` | ADMIN | Set INACTIVE or DECEASED with reason. |
@@ -30,6 +31,8 @@ requires a reason, and does not grant patient-record read access.
 The staff API requires JSON request bodies for JSON writes; photo upload is `image/jpeg`. Search defaults to page 1 and page size 20, capped by `SEARCH_MAX_PAGE_SIZE` (default 100). UUID search is additionally restricted to ADMIN/NURSE/DOCTOR.
 
 For staff routes, if the verified JWT contains `permissions`, the action must be listed; matching codes in `deniedPermissions` are denied. Both veto before role authorization. Old tokens without `permissions` retain role behavior; role mappings and object-level access remain unchanged.
+
+The appointment-validation route requires an explicit signed `CHECK_IN` or `ADD_WALK_IN` claim in addition to the ADMIN/NURSE role. It does not grant or require the general `get` permission and returns no demographic fields.
 
 ## Patient portal API
 

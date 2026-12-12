@@ -27,6 +27,13 @@ export function staffController({ patientService, offlineService, historyService
       const row = await patientService.get(req.params.patientId, { ...req.user, requestId: req.requestId, ip: req.ip });
       return res.success(presentPatient(row, req.user.role));
     },
+    async validateForAppointment(req, res) {
+      validateId(req.params.patientId);
+      return res.success(await patientService.validateForAppointment(
+        req.params.patientId,
+        { ...req.user, requestId: req.requestId, ip: req.ip },
+      ));
+    },
     async update(req, res) {
       validateId(req.params.patientId);
       const row = await patientService.update(req.params.patientId, req.body, { ...req.user, requestId: req.requestId, ip: req.ip });

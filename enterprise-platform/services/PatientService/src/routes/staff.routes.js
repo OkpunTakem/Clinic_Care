@@ -2,7 +2,7 @@
 // COVERS: staff JSON API contract
 // USES: staff controller and role policy middleware
 import { Router } from 'express';
-import { authorize } from '../middleware/authorize.js';
+import { authorize, authorizeAny } from '../middleware/authorize.js';
 import { asyncHandler as wrap } from '../lib/async-handler.js';
 
 export function staffRoutes(controller, authenticate) {
@@ -11,6 +11,7 @@ export function staffRoutes(controller, authenticate) {
   router.post('/offline-registrations', authorize('offlineSync'), wrap(controller.offline));
   router.post('/', authorize('register'), wrap(controller.register));
   router.get('/', authorize('search'), wrap(controller.search));
+  router.get('/:patientId/appointment-validation', authorizeAny(['CHECK_IN', 'ADD_WALK_IN']), wrap(controller.validateForAppointment));
   router.get('/:patientId/photo', authorize('photoDownload'), wrap(controller.downloadPhoto));
   router.put('/:patientId/photo', authorize('photoUpload'), wrap(controller.uploadPhoto));
   router.get('/:patientId/barcode', authorize('barcode'), wrap(controller.barcode));

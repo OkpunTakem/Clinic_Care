@@ -20,7 +20,7 @@ export class QueueHub {
     return `${doctorId}:${date}`;
   }
 
-  /** Attaches an Express response as an SSE stream until the client disconnects. */
+  /** Attaches an Express response as an SSE stream until disconnect or token expiry. */
   subscribe(req, res, { doctorId, date }) {
     res.status(200).set({
       'Content-Type': 'text/event-stream; charset=utf-8',
@@ -38,8 +38,21 @@ export class QueueHub {
     subscribers.add(res);
 
     const heartbeat = setInterval(() => res.write(': keep-alive\n\n'), this.heartbeatMs);
-    req.on('close', () => {
+    const expiresAt = req.user.tokenExpiresAt * 1000;
+    let authorityExpiry;
+    const closeAtExpiry = () => {
+      const remainingMs = expiresAt - Date.now();
+      if (remainingMs <= 0) {
+        res.end();
+        return;
+      }
+      authorityExpiry = setTimeout(closeAtExpiry, Math.min(remainingMs, 2_147_483_647));
+      authorityExpiry.unref?.();
+    };
+    closeAtExpiry();
+    res.on('close', () => {
       clearInterval(heartbeat);
+      clearTimeout(authorityExpiry);
       subscribers.delete(res);
       if (subscribers.size === 0) this.channels.delete(key);
     });

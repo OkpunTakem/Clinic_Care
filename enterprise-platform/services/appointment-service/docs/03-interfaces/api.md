@@ -83,7 +83,8 @@ For each action, a present signed JWT `permissions` array must include its actio
 - **Method & Path:** `GET /api/appointments`
 - **Auth:** `Doctor` *(own schedule auto-filled)*, `Nurse`, `Cashier` *(operational fields only; Admin calendar access excluded per approved `OD-M2-18`)*
 - **Query Params:**
-  - `doctorId` (`UUID`, required for Nurse/Cashier; auto-filled from JWT for Doctor)
+  - `doctorId` (`UUID`, required for Nurse/Cashier unless Nurse supplies `patientId`; auto-filled from JWT for Doctor)
+  - `patientId` (`UUID`, Nurse-only check-in lookup filter; may be supplied instead of `doctorId`)
   - `date` (`YYYY-MM-DD`, required for day view)
   - `from` & `to` (`YYYY-MM-DD`, conditional for week/month views; **max range: 31 days**)
   - `status` (optional comma-separated statuses)
@@ -235,7 +236,7 @@ Because `CC-M2-CONS-v1.1` §10.1 notes that reschedule, queue cancellation, and 
 | **Reschedule (`CMP-APT-003`)** | `PUT /api/appointments/{id}/reschedule` | `Nurse`, `Admin` | Validates new date/slot, writes `AppointmentHistory`, emits reschedule event |
 | **Appointment History (`CMP-APT-003`)** | `GET /api/appointments/{id}/history` | `Nurse`, `Admin`, `Doctor` *(own)* | Returns `AppointmentHistory` audit entries |
 | **Cancel Queue Entry (`CMP-APT-010`)** | `PUT /api/queue/{queueEntryId}/cancel` | `Nurse` | Cancels `WAITING` entry, retains in daily history, resequences remaining queue |
-| **Real-Time Stream (`CMP-APT-008`)** | `GET /api/queue/stream?doctorId={id}` (SSE) | `Doctor` *(own)*, `Nurse`, `Admin` | Authenticated notifications target `≤ 2s`; clients re-fetch the queue and retain manual refresh fallback. Current hub is process-local. |
+| **Real-Time Stream (`CMP-APT-008`)** | `GET /api/queue/stream?doctorId={id}` (SSE) | `Doctor` *(own)*, `Nurse`, `Admin` | Sends `ready` after subscribing and `queue.updated` on changes; clients re-fetch on both and retain manual refresh. Closes at verified JWT expiry. Current hub is process-local. |
 | **Internal Encounter Hook (`OD-08`)** | `POST /internal/events/encounter-finalised` | Internal service | Prototype HTTP webhook equivalent of `encounter.finalised` |
 
 ### Implemented (`[PROPOSED]` until PO/OpenAPI approval)

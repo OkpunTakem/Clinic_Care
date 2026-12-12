@@ -55,6 +55,7 @@ export function createTokenVerifier({
     return {
       userId: payload.sub.toLowerCase(),
       role,
+      tokenExpiresAt: payload.exp,
       ...(payload.permissions === undefined ? {} : { permissions: payload.permissions }),
       deniedPermissions,
       name: typeof payload.name === 'string' ? payload.name : (typeof payload.username === 'string' ? payload.username : null),

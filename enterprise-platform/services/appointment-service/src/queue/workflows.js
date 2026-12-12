@@ -40,7 +40,7 @@ export async function checkIn(deps, appointmentId, user, token) {
   const { rows: [found] } = await pool.query('SELECT * FROM appointments WHERE appointment_id = $1', [appointmentId]);
   if (!found) throw appointmentNotFound();
   // §6.3: the patient must still exist and be ACTIVE at check-in.
-  await patientClient.getPatient(found.patient_id, { token });
+  await patientClient.validateActivePatient(found.patient_id, { token });
 
   const today = clinicNow(config.clinicTz).date;
   const { appointment, entry } = await withTransaction(pool, async (client) => {
@@ -104,7 +104,7 @@ export async function addWalkIn(deps, body, user, token) {
     throw validationError([{ field: 'appointmentType', message: `must be one of ${schedule.appointmentTypes.join(', ')}` }]);
   }
   // BR-APT-05: walk-ins cannot create patients — they must already exist in M1.
-  await patientClient.getPatient(patientId, { token });
+  await patientClient.validateActivePatient(patientId, { token });
   await identityClient.getDoctor(doctorId, { token });
 
   const now = clinicNow(config.clinicTz);

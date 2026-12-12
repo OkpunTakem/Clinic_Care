@@ -27,6 +27,11 @@ export class FakePatientClient {
     return p;
   }
 
+  async validateActivePatient(id) {
+    await this.getPatient(id);
+    return { active: true };
+  }
+
   async getPatientsByIds(ids) {
     return new Map(ids.map((id) => [id, this.patients.get(id) ?? null]));
   }

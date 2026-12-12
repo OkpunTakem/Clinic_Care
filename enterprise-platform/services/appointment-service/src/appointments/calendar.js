@@ -11,8 +11,7 @@ export const MAX_RANGE_DAYS = 31;
  *
  * - Doctor: doctorId is auto-filled from the JWT; asking for another doctor is 403.
  * - Nurse/Cashier: doctorId is required; Nurse may instead pass patientId
- *   (used by the check-in screen to find a patient's
- *   appointments — an addition to INT-APT-02, flagged for PO review).
+ *   for the check-in appointment lookup. Cashier must provide doctorId.
  * - Either `date`, or `from` + `to` spanning at most 31 days inclusive.
  */
 export function parseCalendarQuery(query, user) {

@@ -94,6 +94,31 @@ describe('Admin workspace', () => {
     expect(billingLink.getAttribute('href')).toBe('/billing');
   });
 
+  it('links Admins to appointment operations only when an operational permission is effective', async () => {
+    render(
+      <MemoryRouter>
+        <AdminWorkspace
+          user={{ ...admin, permissions: [...admin.permissions, 'VIEW_QUEUE'] }}
+          onLogout={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+
+    const link = await screen.findByRole('link', { name: 'Appointment operations' });
+    expect(link.getAttribute('href')).toBe('/portals/admin/work/appointment-operations');
+
+    cleanup();
+    render(
+      <MemoryRouter>
+        <AdminWorkspace
+          user={{ ...admin, permissions: [...admin.permissions, 'VIEW_QUEUE'], deniedPermissions: ['VIEW_QUEUE'] }}
+          onLogout={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('link', { name: 'Appointment operations' })).toBeNull();
+  });
+
   it('links Admins with the deactivation permission to patient record corrections', async () => {
     render(
       <MemoryRouter>

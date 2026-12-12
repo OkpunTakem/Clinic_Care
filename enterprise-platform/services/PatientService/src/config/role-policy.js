@@ -8,6 +8,7 @@ const policy = {
   get: STAFF_ROLES, search: STAFF_ROLES, uuidSearch: ['ADMIN', 'NURSE', 'DOCTOR'],
   photoDownload: ['ADMIN', 'NURSE', 'DOCTOR'], history: ['DOCTOR', 'NURSE', 'CASHIER'],
   historyAll: ['DOCTOR', 'NURSE'],
+  CHECK_IN: ['ADMIN', 'NURSE'], ADD_WALK_IN: ['ADMIN', 'NURSE'],
   fullProjection: ['ADMIN', 'NURSE', 'DOCTOR'],
   showDeactivationReason: ['ADMIN']
 };

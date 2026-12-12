@@ -62,6 +62,8 @@ const copy = {
     state: 'Status',
     checkedIn: 'Checked in',
     estimatedWait: 'Estimated wait',
+    appointmentId: 'Appointment ID',
+    queueEntryId: 'Queue entry ID',
     minutes: 'min',
     walkIn: 'Walk-in',
     patientUnavailable: 'Patient name unavailable',
@@ -115,6 +117,8 @@ const copy = {
     state: 'Statut',
     checkedIn: 'Arrivée',
     estimatedWait: "Attente estimée",
+    appointmentId: 'ID du rendez-vous',
+    queueEntryId: 'ID de la file',
     minutes: 'min',
     walkIn: 'Sans rendez-vous',
     patientUnavailable: 'Nom du patient indisponible',
@@ -330,9 +334,18 @@ function AppointmentCalendar({
   const [appointments, setAppointments] = useState<AppointmentRow[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const appointmentRequestSequence = useRef(0);
+
+  function invalidateAppointments() {
+    appointmentRequestSequence.current += 1;
+    setAppointments(null);
+    setLoading(false);
+    setError('');
+  }
 
   async function loadAppointments(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const requestSequence = ++appointmentRequestSequence.current;
     setError('');
     if (!isValidDate(selectedDate)) {
       setError(t.dateRequired);
@@ -364,13 +377,16 @@ function AppointmentCalendar({
       const response = await fetch(`${API_BASE_URL}/api/v1/appointments?${query}`, {
         headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
       });
-      setAppointments(await responseData(response, (value) => parseAppointment(value, isCashier), t.invalidResponse));
+      const rows = await responseData(response, (value) => parseAppointment(value, isCashier), t.invalidResponse);
+      if (requestSequence !== appointmentRequestSequence.current) return;
+      setAppointments(rows);
     } catch (requestError) {
+      if (requestSequence !== appointmentRequestSequence.current) return;
       setError(requestError instanceof TypeError
         ? t.networkError
         : requestError instanceof Error ? requestError.message : t.requestError);
     } finally {
-      setLoading(false);
+      if (requestSequence === appointmentRequestSequence.current) setLoading(false);
     }
   }
 
@@ -400,7 +416,7 @@ function AppointmentCalendar({
             <span>{t.view}</span>
             <select value={view} onChange={(event) => {
               setView(event.target.value as CalendarView);
-              setAppointments(null);
+              invalidateAppointments();
             }}>
               <option value="day">{t.day}</option>
               <option value="week">{t.week}</option>
@@ -411,7 +427,7 @@ function AppointmentCalendar({
             <span>{t.date}</span>
             <input type="date" required value={selectedDate} onChange={(event) => {
               setSelectedDate(event.target.value);
-              setAppointments(null);
+              invalidateAppointments();
             }} />
           </label>
           {!isDoctor && (
@@ -427,7 +443,7 @@ function AppointmentCalendar({
                 aria-describedby="appointment-doctor-hint"
                 onChange={(event) => {
                   setDoctorId(event.target.value);
-                  setAppointments(null);
+                  invalidateAppointments();
                 }}
               />
               <small id="appointment-doctor-hint">{t.doctorIdHint}</small>
@@ -437,7 +453,7 @@ function AppointmentCalendar({
             <span>{t.status}</span>
             <select value={status} onChange={(event) => {
               setStatus(event.target.value);
-              setAppointments(null);
+              invalidateAppointments();
             }}>
               <option value="">{t.allStatuses}</option>
               {APPOINTMENT_STATUSES.map((item) => (
@@ -565,6 +581,14 @@ function CalendarDay({
               {!isCashier && (
                 <span className="appointment-card-patient">{appointment.patientName ?? t.patientUnavailable}</span>
               )}
+              {!isCashier && appointment.appointmentId && (
+                <span className="appointment-card-id">
+                  <span>{t.appointmentId}</span>
+                  <code className="appointment-copyable-id" aria-label={`${t.appointmentId}: ${appointment.appointmentId}`}>
+                    {appointment.appointmentId}
+                  </code>
+                </span>
+              )}
               <span>{appointment.appointmentType}</span>
               <span className={`appointment-status status-${appointment.status.toLowerCase()}`}>{appointmentStatus(appointment.status, t)}</span>
               {!isCashier && appointment.isWalkIn && <span className="appointment-walk-in">{t.walkIn}</span>}
@@ -679,7 +703,7 @@ function ConsultationQueue({
             while (separator !== -1) {
               const block = buffer.slice(0, separator);
               buffer = buffer.slice(separator + 2);
-              if (block.split('\n').some((line) => line.trim() === 'event: queue.updated')) {
+              if (block.split('\n').some((line) => ['event: ready', 'event: queue.updated'].includes(line.trim()))) {
                 void refreshQueue();
               }
               separator = buffer.indexOf('\n\n');
@@ -782,6 +806,7 @@ function ConsultationQueue({
                 <tr>
                   <th scope="col">{t.queueNumber}</th>
                   <th scope="col">{t.position}</th>
+                  <th scope="col">{t.queueEntryId}</th>
                   <th scope="col">{t.patient}</th>
                   <th scope="col">{t.visitType}</th>
                   <th scope="col">{t.entryType}</th>
@@ -795,6 +820,9 @@ function ConsultationQueue({
                   <tr key={row.queueEntryId}>
                     <td data-label={t.queueNumber}><strong>#{row.queueNumber}</strong></td>
                     <td data-label={t.position}>{row.position}</td>
+                    <td data-label={t.queueEntryId}>
+                      <code className="appointment-copyable-id" aria-label={`${t.queueEntryId}: ${row.queueEntryId}`}>{row.queueEntryId}</code>
+                    </td>
                     <td data-label={t.patient}>{row.patientDisplay ?? t.patientUnavailable}</td>
                     <td data-label={t.visitType}>{row.appointmentType}</td>
                     <td data-label={t.entryType}>{row.entryType}</td>
